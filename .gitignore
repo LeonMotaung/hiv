@@ -1,0 +1,13 @@
+# Large audio files (exceed GitHub 100MB limit)
+*.wav
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.env
+
+# Node
+dashboard/node_modules/
+dashboard/dist/

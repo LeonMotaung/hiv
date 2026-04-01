@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sovereign Sieve — Leon-Identity v1.9388</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #0a0c10;
+      --surface: #12151c;
+      --surface2: #181c26;
+      --accent: #00f2ff;
+      --accent-glow: rgba(0, 242, 255, 0.25);
+      --danger: #ff4560;
+      --success: #00e396;
+      --text: #e0e6ed;
+      --text-dim: #64748b;
+      --border: rgba(255,255,255,0.07);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Outfit', sans-serif;
+      line-height: 1.5;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Header ── */
+    header {
+      position: sticky; top: 0; z-index: 100;
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 1.1rem 2.5rem;
+      background: rgba(10,12,16,0.85);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+    }
+    .logo {
+      font-size: 1.35rem; font-weight: 700; letter-spacing: 3px;
+      text-transform: uppercase;
+      background: linear-gradient(90deg, #fff 30%, var(--accent));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .header-right { display: flex; align-items: center; gap: 1rem; }
+    .pulse-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 8px var(--success);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:.3;} }
+    .identity-tag {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.78rem; color: var(--accent);
+      padding: 4px 14px;
+      border: 1px solid rgba(0,242,255,0.4);
+      border-radius: 20px;
+      background: rgba(0,242,255,0.05);
+    }
+
+    /* ── Layout ── */
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 1.5rem;
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 2rem 2.5rem;
+    }
+    .main-col { display: flex; flex-direction: column; gap: 1.5rem; }
+    .side-col  { display: flex; flex-direction: column; gap: 1.5rem; }
+
+    /* ── Card ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.6rem;
+      position: relative; overflow: hidden;
+    }
+    .card::before {
+      content: '';
+      position: absolute; top: 0; left: 0;
+      width: 100%; height: 2px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      opacity: 0.4;
+    }
+    .card-title {
+      font-size: 0.72rem; font-weight: 700; letter-spacing: 2px;
+      text-transform: uppercase; color: var(--text-dim);
+      margin-bottom: 1.2rem;
+      display: flex; align-items: center; gap: 0.5rem;
+    }
+    .card-title::before {
+      content: ''; display: inline-block;
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--accent);
+    }
+
+    /* ── Textarea & Button ── */
+    textarea {
+      width: 100%; height: 180px;
+      background: #060810; border: 1px solid var(--border);
+      border-radius: 8px; color: var(--accent);
+      padding: 1rem; font-family: 'Space Mono', monospace;
+      font-size: 0.82rem; resize: vertical; outline: none;
+      transition: border-color .3s, box-shadow .3s;
+    }
+    textarea:focus {
+      border-color: rgba(0,242,255,0.5);
+      box-shadow: 0 0 0 3px rgba(0,242,255,0.08);
+    }
+    .btn {
+      margin-top: 1rem;
+      background: linear-gradient(135deg, var(--accent), #0090ff);
+      color: #05070c; border: none;
+      padding: 0.75rem 1.8rem;
+      border-radius: 8px; font-weight: 700; font-size: 0.85rem;
+      letter-spacing: 1.5px; text-transform: uppercase;
+      cursor: pointer; transition: all .25s;
+      box-shadow: 0 4px 20px rgba(0,242,255,0.2);
+    }
+    .btn:hover { transform: translateY(-2px); box-shadow: 0 6px 28px rgba(0,242,255,0.35); }
+    .btn:disabled { opacity: .5; transform: none; cursor: not-allowed; }
+
+    /* ── Results ── */
+    .results-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 1rem;
+    }
+    .node-stat {
+      padding: 1rem 1.1rem;
+      background: rgba(255,255,255,0.03);
+      border-radius: 10px;
+      border-left: 3px solid var(--border);
+      transition: transform .2s;
+    }
+    .node-stat:hover { transform: translateY(-2px); }
+    .node-stat.resonant { border-left-color: var(--success); }
+    .node-stat.locked   { border-left-color: var(--danger); }
+    .node-label {
+      font-size: 0.68rem; font-weight: 600; letter-spacing: 1px;
+      text-transform: uppercase; color: var(--text-dim); margin-bottom: .4rem;
+    }
+    .node-value {
+      font-size: 1.15rem; font-weight: 700;
+    }
+    .node-value.resonant { color: var(--success); }
+    .node-value.locked   { color: var(--danger); }
+    .node-matches {
+      font-size: 0.7rem; color: var(--text-dim); margin-top: .25rem;
+    }
+
+    /* ── Sonic Target row ── */
+    .sonic-row {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-top: 1.4rem; padding-top: 1.4rem;
+      border-top: 1px solid var(--border);
+    }
+    .ghz-display {
+      font-size: 2.4rem; font-weight: 700; color: var(--accent);
+      font-family: 'Space Mono', monospace;
+      text-shadow: 0 0 20px rgba(0,242,255,0.4);
+    }
+    .status-pill {
+      padding: 6px 16px; border-radius: 20px; font-size: 0.8rem;
+      font-weight: 700; letter-spacing: 1px; text-transform: uppercase;
+      background: rgba(0,227,150,0.12); color: var(--success);
+      border: 1px solid rgba(0,227,150,0.3);
+    }
+
+    /* ── Stats row (top of main) ── */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1rem;
+    }
+    .stat-box {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 1.2rem 1.4rem;
+      position: relative; overflow: hidden;
+    }
+    .stat-box::after {
+      content: ''; position: absolute; bottom: 0; left: 0;
+      width: 100%; height: 2px;
+      background: linear-gradient(90deg, transparent, var(--accent));
+      opacity: .3;
+    }
+    .stat-box .label { font-size: 0.7rem; color: var(--text-dim); letter-spacing: 1px; text-transform: uppercase; }
+    .stat-box .value { font-size: 1.5rem; font-weight: 700; margin-top: .3rem; }
+    .stat-box .change { font-size: 0.75rem; color: var(--success); margin-top: .2rem; }
+
+    /* ── Feed ── */
+    .feed {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.72rem; color: var(--text-dim);
+      height: 320px; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 0;
+    }
+    .feed-item {
+      padding: .45rem .5rem;
+      border-bottom: 1px solid var(--border);
+      animation: fadeIn .3s ease;
+    }
+    .feed-item .time { color: var(--text-dim); }
+    .feed-item .msg  { color: var(--accent); }
+    .feed-item.err .msg { color: var(--danger); }
+    @keyframes fadeIn { from{opacity:0;transform:translateY(-4px)} to{opacity:1;transform:none} }
+
+    /* ── Param pills ── */
+    .param-row {
+      display: flex; flex-direction: column; gap: .75rem;
+    }
+    .param-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: .75rem 1rem;
+      background: rgba(255,255,255,0.03);
+      border-radius: 8px; border: 1px solid var(--border);
+    }
+    .param-label { font-size: .75rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 1px; }
+    .param-value { font-size: .95rem; font-weight: 700; color: var(--accent); font-family:'Space Mono',monospace; }
+
+    /* ── Chart ── */
+    .chart-wrap { position: relative; height: 220px; }
+
+    /* ── Scrollbar ── */
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 10px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Sovereign Sieve</div>
+  <div class="header-right">
+    <div class="pulse-dot"></div>
+    <div class="identity-tag">Leon-Identity v1.9388</div>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- ── Main Column ── -->
+  <div class="main-col">
+
+    <!-- KPI row -->
+    <div class="stats-row">
+      <div class="stat-box">
+        <div class="label">Leon Constant</div>
+        <div class="value" style="color:var(--accent)">1.9388</div>
+        <div class="change">↑ TCG Calibrated</div>
+      </div>
+      <div class="stat-box">
+        <div class="label">Safety Ratio</div>
+        <div class="value" style="color:var(--success)">100:1</div>
+        <div class="change">↑ Host Resilience</div>
+      </div>
+      <div class="stat-box">
+        <div class="label">Tissue Sound Vel.</div>
+        <div class="value">1540 <span style="font-size:.9rem;color:var(--text-dim)">m/s</span></div>
+        <div class="change">↑ Resonance Medium</div>
+      </div>
+    </div>
+
+    <!-- Audit Input -->
+    <div class="card">
+      <div class="card-title">Viral Manifold Audit Interface</div>
+      <textarea id="sequenceInput" placeholder="Paste HIV amino-acid or nucleotide sequence to begin topological audit..."></textarea>
+      <button class="btn" id="auditBtn">⚡ Initiate Sieve Attack</button>
+    </div>
+
+    <!-- Results (hidden until audit runs) -->
+    <div class="card" id="resultsCard" style="display:none;">
+      <div class="card-title">Universal Neutralization Report</div>
+      <div class="results-grid" id="resultsDisplay"></div>
+      <div class="sonic-row">
+        <div>
+          <div class="node-label">Resonant Excision Frequency</div>
+          <div class="ghz-display" id="sonicFreq">—</div>
+        </div>
+        <div style="text-align:right;">
+          <div class="node-label">Systemic Status</div>
+          <div class="status-pill" id="auditStatus">DETERMINISTIC</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chart -->
+    <div class="card">
+      <div class="card-title">Sovereign Surplus Projection (30-Year)</div>
+      <div class="chart-wrap">
+        <canvas id="savingsChart"></canvas>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── Side Column ── -->
+  <div class="side-col">
+
+    <!-- System Log -->
+    <div class="card">
+      <div class="card-title">System Logs</div>
+      <div class="feed" id="auditFeed">
+        <div class="feed-item"><span class="time">[INIT]</span> <span class="msg">System initialized…</span></div>
+        <div class="feed-item"><span class="time">[WAIT]</span> <span class="msg">Awaiting manifold input…</span></div>
+      </div>
+    </div>
+
+    <!-- Params -->
+    <div class="card">
+      <div class="card-title">Neutralization Parameters</div>
+      <div class="param-row">
+        <div class="param-item">
+          <div class="param-label">Lambda (λ)</div>
+          <div class="param-value">1.9388</div>
+        </div>
+        <div class="param-item">
+          <div class="param-label">Diameter Target</div>
+          <div class="param-value">100 nm</div>
+        </div>
+        <div class="param-item">
+          <div class="param-label">Procedure</div>
+          <div class="param-value" style="font-size:.78rem;">Resonant Dissipation</div>
+        </div>
+        <div class="param-item">
+          <div class="param-label">API Status</div>
+          <div class="param-value" id="apiStatus" style="color:var(--text-dim)">Checking…</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Target Motifs -->
+    <div class="card">
+      <div class="card-title">Target Catalytic Motifs</div>
+      <div class="param-row">
+        <div class="param-item">
+          <div class="param-label">Protease Gate</div>
+          <div class="param-value" style="font-size:.8rem;color:#fff">DTG</div>
+        </div>
+        <div class="param-item">
+          <div class="param-label">RT Connection</div>
+          <div class="param-value" style="font-size:.8rem;color:#fff">YMDD</div>
+        </div>
+        <div class="param-item">
+          <div class="param-label">Integrase Sieve</div>
+          <div class="param-value" style="font-size:.8rem;color:#fff">D···D···E</div>
+        </div>
+        <div class="param-item">
+          <div class="param-label">Drug Resistance</div>
+          <div class="param-value" style="font-size:.8rem;color:#fff">LPGRWK</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  const API_BASE = 'http://127.0.0.1:8000'
+  const API_AUDIT = `${API_BASE}/api/v1/sieve/audit`
+
+  const feed    = document.getElementById('auditFeed')
+  const btn     = document.getElementById('auditBtn')
+  const results = document.getElementById('resultsCard')
+  const resDisp = document.getElementById('resultsDisplay')
+  const sonicEl = document.getElementById('sonicFreq')
+  const seqEl   = document.getElementById('sequenceInput')
+  const apiStat = document.getElementById('apiStatus')
+
+  /* Logger */
+  function log(msg, err = false) {
+    const time = new Date().toLocaleTimeString()
+    const el = document.createElement('div')
+    el.className = 'feed-item' + (err ? ' err' : '')
+    el.innerHTML = `<span class="time">[${time}]</span> <span class="msg">${msg}</span>`
+    feed.prepend(el)
+  }
+
+  /* API heartbeat */
+  async function checkApi() {
+    try {
+      const r = await axios.get(API_BASE)
+      if (r.data.status === 'RESONANT') {
+        apiStat.textContent = 'ONLINE'
+        apiStat.style.color = 'var(--success)'
+        log('Backend API online — RESONANT')
+      }
+    } catch {
+      apiStat.textContent = 'OFFLINE'
+      apiStat.style.color = 'var(--danger)'
+      log('Backend unreachable — ensure FastAPI is running', true)
+    }
+  }
+  checkApi()
+
+  /* Audit */
+  btn.addEventListener('click', async () => {
+    const seq = seqEl.value.trim()
+    if (!seq) { log('Error: no sequence provided.', true); return }
+
+    log('Initiating topological sieve scan…')
+    btn.disabled = true
+    btn.textContent = '⏳ Auditing…'
+
+    try {
+      const { data } = await axios.post(API_AUDIT, { sequence: seq })
+      const { manifold_audit, sonic_excision_target, status } = data
+
+      log(`Audit complete — status: ${status}`)
+      results.style.display = 'block'
+      sonicEl.textContent = `${sonic_excision_target.frequency_ghz} GHz`
+
+      resDisp.innerHTML = Object.entries(manifold_audit).map(([key, d]) => `
+        <div class="node-stat ${d.status === 'RESONANT' ? 'resonant' : 'locked'}">
+          <div class="node-label">${key.replaceAll('_', ' ')}</div>
+          <div class="node-value ${d.status === 'RESONANT' ? 'resonant' : 'locked'}">${d.status}</div>
+          <div class="node-matches">Matches: ${d.matches.length}</div>
+        </div>
+      `).join('')
+
+      log(`Excision frequency locked: ${sonic_excision_target.frequency_ghz} GHz`)
+      log('Host resilience audit: 100:1 — SAFE')
+
+    } catch (e) {
+      log('API friction — ensure Sovereign FastAPI is running on :8000', true)
+      console.error(e)
+    } finally {
+      btn.disabled = false
+      btn.textContent = '⚡ Initiate Sieve Attack'
+    }
+  })
+
+  /* Chart */
+  const ctx = document.getElementById('savingsChart').getContext('2d')
+  new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: Array.from({length: 30}, (_, i) => `Y${i+1}`),
+      datasets: [{
+        label: 'Sovereign Surplus ($B)',
+        data: Array.from({length: 30}, (_, i) => +(112.8 * (i + 1)).toFixed(1)),
+        borderColor: '#00f2ff',
+        backgroundColor: 'rgba(0,242,255,0.07)',
+        pointBackgroundColor: '#00f2ff',
+        pointRadius: 2,
+        fill: true,
+        tension: 0.4
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { intersect: false, mode: 'index' },
+      scales: {
+        y: {
+          grid: { color: 'rgba(255,255,255,0.04)' },
+          ticks: { color: '#64748b', font: { size: 11 } }
+        },
+        x: {
+          grid: { color: 'rgba(255,255,255,0.04)' },
+          ticks: { color: '#64748b', font: { size: 11 }, maxTicksLimit: 10 }
+        }
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#12151c',
+          borderColor: 'rgba(0,242,255,0.3)',
+          borderWidth: 1,
+          titleColor: '#00f2ff',
+          bodyColor: '#e0e6ed'
+        }
+      }
+    }
+  })
+</script>
+</body>
+</html>

@@ -1,0 +1,2 @@
+HIV-1: {'Protease_Gate': [120, 512], 'RT_Connection': [769], 'Integrase_Sieve': [294, 436, 804, 910, 1057, 1171, 1313], 'Drug_Resistance_Node': [525]}
+HIV-2: {'Protease_Gate': [536], 'RT_Connection': [793], 'Integrase_Sieve': [299, 454, 590, 828, 1011], 'Drug_Resistance_Node': []}
